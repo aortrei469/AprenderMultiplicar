@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta http-equiv="content-type" content="text/html; charset=UTF-8">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Juego de Multiplicación</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+    background: linear-gradient(180deg, #a8d8ea 0%, #d4f1f9 100%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+  }
+
+  h1 {
+    color: #2c3e50;
+    font-size: clamp(1.2rem, 4vw, 1.8rem);
+    margin-bottom: 8px;
+    text-align: center;
+  }
+
+  .counters {
+    display: flex;
+    gap: 24px;
+    margin-bottom: 12px;
+    font-size: clamp(1rem, 3vw, 1.3rem);
+    font-weight: bold;
+  }
+
+  .counters .hits { color: #27ae60; }
+  .counters .misses { color: #e74c3c; }
+
+  .question {
+    font-size: clamp(2rem, 8vw, 3.5rem);
+    font-weight: bold;
+    color: #2c3e50;
+    margin-bottom: 16px;
+    background: rgba(255,255,255,0.6);
+    padding: 8px 24px;
+    border-radius: 16px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  }
+
+  .game-area {
+    width: 100%;
+    max-width: 700px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: clamp(12px, 3vw, 24px);
+    padding: clamp(16px, 4vw, 32px);
+    background: rgba(255,255,255,0.35);
+    border-radius: 24px;
+    box-shadow: inset 0 2px 12px rgba(0,0,0,0.08);
+    justify-items: center;
+    align-items: center;
+  }
+
+  .balloon {
+    position: relative;
+    width: clamp(72px, 22vw, 130px);
+    height: clamp(86px, 26vw, 156px);
+    border-radius: 50% 50% 50% 50% / 45% 45% 55% 55%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(1.6rem, 6vw, 2.6rem);
+    font-weight: bold;
+    color: #fff;
+    cursor: pointer;
+    user-select: none;
+    box-shadow: inset -8px -8px 16px rgba(0,0,0,0.15), inset 6px 6px 12px rgba(255,255,255,0.4), 0 4px 10px rgba(0,0,0,0.15);
+    transition: transform 0.15s ease;
+    animation: floaty var(--float-dur) ease-in-out infinite alternate;
+    text-shadow: 1px 2px 3px rgba(0,0,0,0.3);
+    opacity: var(--balloon-opacity, 1);
+  }
+
+  .balloon::after {
+    content: '';
+    position: absolute;
+    bottom: -26px;
+    left: 50%;
+    width: 2px;
+    height: 26px;
+    background: rgba(255,255,255,0.7);
+    transform-origin: top center;
+  }
+
+  .balloon:hover { transform: scale(1.08); }
+
+  @keyframes floaty {
+    from { margin-top: -6px; }
+    to   { margin-top: 6px; }
+  }
+
+  .balloon.pop { animation: popAnim 0.4s ease forwards !important; pointer-events: none; }
+
+  @keyframes popAnim { to { transform: scale(0); opacity: 0; } }
+
+  .balloon.wrong { animation: shakeAnim 0.4s ease !important; background-color: #e74c3c !important; }
+
+  @keyframes shakeAnim {
+    0%,100% { transform: translateX(0); }
+    25%     { transform: translateX(-8px); }
+    75%     { transform: translateX(8px); }
+  }
+
+</style>
+</head>
+<body>
+
+<h1>🎈 Pops de Multiplicación 🎈</h1>
+
+<div class="counters">
+  <span class="hits">Aciertos: <span id="hits">15</span></span>
+  <span class="misses">Errores: <span id="misses">3</span></span>
+</div>
+
+<div class="question" id="question">5 × 9</div>
+
+<div class="game-area" id="gameArea"><div class="balloon" style="background: rgb(255, 138, 138); --float-dur: 2.71s;">93</div><div class="balloon" style="background: rgb(255, 179, 222); --float-dur: 2.45s;">63</div><div class="balloon" style="background: rgb(255, 243, 163); --float-dur: 3.29s;">61</div><div class="balloon" style="background: rgb(255, 243, 163); --float-dur: 2.82s;">45</div><div class="balloon" style="background: rgb(163, 217, 255); --float-dur: 3.67s;">72</div><div class="balloon" style="background: rgb(255, 243, 163); --float-dur: 2.69s;">27</div></div>
+
+<p style="margin-top:12px;color:#34495e;font-size:clamp(.8rem,2.5vw,1rem);opacity:.8;text-align:center;">Toca el globo con el resultado correcto</p>
+
+<script>
+(function () { 'use strict';
+
+const COLORS = [ '#ff8a8a', '#ffd3a3', '#fff3a3', '#a3e4a3', '#a3d9ff', '#d6b3ff', '#ffb3de' ];
+
+const area = document.getElementById('gameArea');
+const questionEl = document.getElementById('question');
+const hitsEl = document.getElementById('hits');
+const missesEl = document.getElementById('misses');
+
+let hits = 0, misses = 0;
+
+function randInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+
+function shuffle(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
+
+function newRound() { const a = randInt(2,9), b = randInt(2,9), correct = a*b; questionEl.textContent = a + ' × ' + b; area.innerHTML=''; const count = Math.random()<0.5?6:7; const values=[correct]; let guard=0; while(values.length<count && guard++<300){ const v=randInt(4,99); if(!values.includes(v)) values.push(v);} shuffle(values).forEach(v=>{ const el=document.createElement('div'); el.className='balloon'; el.textContent=v; el.style.background=COLORS[randInt(0,COLORS.length-1)]; el.style.setProperty('--float-dur',(2+Math.random()*2).toFixed(2)+'s'); el.addEventListener('click',()=>handleClick(el,v===correct)); area.appendChild(el); });}
+
+function handleClick(el,isCorrect){ if(el.dataset.done)return true; el.dataset.done='true'; if(isCorrect){ hits++; hitsEl.textContent=hits; el.classList.add('pop'); setTimeout(newRound,450);} else{ misses++; missesEl.textContent=misses; el.classList.add('wrong'); setTimeout(newRound,650);} return true;}
+
+newRound();
+
+})();
+
+</script>
+
+
+
+
+</body></html>

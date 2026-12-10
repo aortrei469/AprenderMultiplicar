@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multiplicación 80s - Carrera Matemática</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0a0a1a;
+    color: #fff;
+    font-family: 'Courier New', monospace;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* 80s scanline overlay */
+  .scanlines {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: linear-gradient(
+      rgba(18, 16, 16, 0) 50%,
+      rgba(0, 0, 0, 0.25) 50%,
+      rgba(0, 0, 0, 0.25)
+    );
+    background-size: 100% 4px;
+    pointer-events: none;
+    z-index: 50;
+  }
+
+  .crt-glow {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: radial-gradient(
+      ellipse 60% 50% at 50% 0%,
+      rgba(0, 255, 65, 0.15), transparent 70%
+    );
+    pointer-events: none;
+    z-index: 49;
+  }
+
+  /* Game container */
+  #game {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* HUD */
+  #hud {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  .hud-panel {
+    background: rgba(0, 0, 0, 0.7);
+    border: 3px solid #00ff41;
+    border-radius: 8px;
+    padding: 12px 16px;
+    box-shadow: 0 0 15px #00ff41, inset 0 0 10px #00ff41;
+    min-width: 180px;
+  }
+
+  .hud-label {
+    font-size: 14px;
+    color: #00ff41;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 4px;
+  }
+
+  .hud-value {
+    font-size: 24px;
+    font-weight: bold;
+    color: #fff;
+  }
+
+  .fuel-bar {
+    width: 100%;
+    height: 10px;
+    background: #1a1a1a;
+    border: 2px solid #00ff41;
+    margin-top: 6px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .fuel-fill {
+    height: 100%;
+    background: #00ff41;
+    width: 50%;
+    transition: width 0.3s;
+    box-shadow: 0 0 10px #00ff41;
+  }
+
+  .fuel-fill.warn { background: #ffff00; box-shadow: 0 0 10px #ffff00; }
+  .fuel-fill.danger { background: #ff0000; box-shadow: 0 0 10px #ff0000; }
+
+  /* Question display */
+  #question {
+    position: absolute;
+    top: 20%;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+    text-align: center;
+    pointer-events: none;
+    text-shadow: 0 0 10px #00ffff;
+  }
+
+  .question-text {
+    font-size: 32px;
+    color: #00ffff;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+  }
+
+  .equation {
+    font-size: 48px;
+    color: #fff;
+    font-weight: bold;
+    text-shadow: 0 0 20px #00ffff, 0 0 40px #00ffff;
+  }
+
+  /* Windshield / Road */
+  #windshield {
+    position: relative;
+    width: 100%;
+    height: 100vh;
+    overflow: hidden;
+    background: linear-gradient(
+      to bottom,
+      #1a1a2e 0%,
+      #16213e 40%,
+      #0f3460 60%,
+      #0a0a1a 100%
+    );
+  }
+
+  /* Road perspective */
+  .road {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 40%;
+    background: #2a2a2a;
+    border-top: 4px solid #555;
+    border-left: 8px solid #00ff41;
+    border-right: 8px solid #00ff41;
+    transform-origin: bottom center;
+    transform: rotateX(60deg) scaleY(0.35);
+    box-shadow: 0 0 50px rgba(0, 255, 65, 0.3);
+  }
+
+  .road-lines {
+    position: absolute;
+    top: 0; left: 50%; width: 4px; height: 100%;
+    background: repeating-linear-gradient(
+      #fff 0, #fff 20px, transparent 20px, transparent 60px
+    );
+    transform: translateX(-50%);
+    opacity: 0.8;
+  }
+
+  .road-edge-left, .road-edge-right {
+    position: absolute;
+    top: 0; width: 8px; height: 100%;
+    background: repeating-linear-gradient(
+      #00ff41 0, #00ff41 20px, transparent 20px, transparent 60px
+    );
+  }
+  .road-edge-left { left: 0; }
+  .road-edge-right { right: 0; }
+
+  /* Grass / scenery */
+  .grass {
+    position: absolute;
+    bottom: 40%;
+    left: 0; right: 0;
+    height: 30%;
+    background: linear-gradient(to bottom, #006400, #003300);
+    transform-origin: bottom center;
+    transform: rotateX(60deg) scaleY(0.35);
+    border-top: 4px solid #00ff41;
+  }
+
+  /* Car / Player */
+  #car {
+    position: absolute;
+    bottom: 60px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100px;
+    height: 60px;
+    z-index: 30;
+    pointer-events: none;
+    filter: drop-shadow(0 0 10px #00ffff);
+  }
+
+  .car-body {
+    position: absolute;
+    bottom: 0; left: 0; width: 100%; height: 40px;
+    background: linear-gradient(to bottom, #ff00ff, #800080);
+    border-top: 4px solid #00ffff;
+    border-radius: 8px 8px 0 0;
+    box-shadow: 0 0 15px #ff00ff;
+  }
+
+  .car-window {
+    position: absolute;
+    top: 4px; left: 8px; right: 8px; height: 24px;
+    background: #00ffff;
+    border-radius: 4px;
+    opacity: 0.6;
+  }
+
+  .car-wheel {
+    position: absolute;
+    width: 18px; height: 18px;
+    background: #000;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    bottom: -6px;
+  }
+  .car-wheel.left { left: 12px; }
+  .car-wheel.right { right: 12px; }
+
+  .car-bumper {
+    position: absolute;
+    bottom: -8px; left: 20px; right: 20px; height: 8px;
+    background: #ff0000;
+    border-radius: 0 0 4px 4px;
+  }
+
+  /* Numbers */
+  .number {
+    position: absolute;
+    width: 70px; height: 70px;
+    border-radius: 50%;
+    background: rgba(0, 255, 255, 0.15);
+    border: 3px solid #00ffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 30px;
+    font-weight: bold;
+    color: #fff;
+    text-shadow: 0 0 10px #00ffff;
+    z-index: 25;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  .number.correct {
+    border-color: #00ff00;
+    color: #00ff00;
+    text-shadow: 0 0 15px #00ff00;
+    box-shadow: 0 0 20px #00ff00;
+  }
+
+  .number.wrong {
+    border-color: #ff0000;
+    color: #ff0000;
+    text-shadow: 0 0 15px #ff0000;
+    box-shadow: 0 0 20px #ff0000;
+  }
+
+  .number:hover {
+    transform: scale(1.1);
+    filter: brightness(1.5);
+  }
+
+  /* Effects */
+  .hit-effect {
+    position: absolute;
+    width: 100px; height: 100px;
+    border: 4px solid #00ff00;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    animation: expand 0.5s ease-out forwards;
+    pointer-events: none;
+    z-index: 40;
+  }
+
+  .crash-effect {
+    position: absolute;
+    width: 80px; height: 80px;
+    border: 4px solid #ff0000;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    animation: expand 0.4s ease-out forwards;
+    pointer-events: none;
+    z-index: 40;
+  }
+
+  @keyframes expand {
+    0% { transform: translate(-50%, -50%) scale(0); opacity: 1; }
+    100% { transform: translate(-50%, -50%) scale(2); opacity: 0; }
+  }
+
+  .float-text {
+    position: absolute;
+    color: #fff;
+    font-weight: bold;
+    font-size: 20px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 45;
+    animation: floatUp 1s ease-out forwards;
+    text-shadow: 0 0 8px #000;
+  }
+
+  @keyframes floatUp {
+    0% { transform: translate(-50%, -50%) translateY(0); opacity: 1; }
+    100% { transform: translate(-50%, -50%) translateY(-60px); opacity: 0; }
+  }
+
+  /* Start / Game Over screens */
+  #overlay {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0, 0, 0, 0.85);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    text-align: center;
+  }
+
+  .hidden { display: none !important; }
+
+  h1 {
+    font-size: 56px;
+    color: #00ff41;
+    text-transform: uppercase;
+    letter-spacing: 6px;
+    margin-bottom: 20px;
+    text-shadow: 0 0 20px #00ff41, 0 0 40px #00ff41;
+    animation: glitch 2s infinite;
+  }
+
+  @keyframes glitch {
+    0%, 100% { transform: translate(0); }
+    20% { transform: translate(-2px, 2px); }
+    40% { transform: translate(-2px, -2px); }
+    60% { transform: translate(2px, 2px); }
+    80% { transform: translate(2px, -2px); }
+  }
+
+  p { font-size: 20px; color: #00ffff; margin-bottom: 30px; text-shadow: 0 0 10px #00ffff; }
+
+  button {
+    background: transparent;
+    border: 3px solid #00ff41;
+    color: #00ff41;
+    font-family: 'Courier New', monospace;
+    font-size: 20px;
+    font-weight: bold;
+    padding: 15px 40px;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    transition: all 0.2s;
+    box-shadow: 0 0 15px #00ff41;
+  }
+
+  button:hover {
+    background: #00ff41;
+    color: #000;
+    box-shadow: 0 0 25px #00ff41;
+    transform: scale(1.05);
+  }
+
+  .controls-hint {
+    margin-top: 40px;
+    font-size: 16px;
+    color: #888;
+    text-shadow: none;
+  }
+
+  .controls-hint kbd {
+    background: #333;
+    border: 1px solid #00ff41;
+    color: #00ff41;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-family: inherit;
+  }
+
+  /* Mobile controls */
+  #mobile-controls {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 20px;
+    z-index: 30;
+    pointer-events: auto;
+  }
+
+  .mobile-btn {
+    width: 70px; height: 70px;
+    background: rgba(0, 255, 65, 0.2);
+    border: 3px solid #00ff41;
+    border-radius: 50%;
+    color: #00ff41;
+    font-size: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    touch-action: none;
+  }
+
+  .mobile-btn:active { background: #00ff41; color: #000; }
+
+  /* Stats panel for failed numbers */
+  #stats-panel {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    z-index: 10;
+    pointer-events: none;
+    text-align: right;
+  }
+
+  .stats-item {
+    font-size: 14px;
+    color: #ffff00;
+    margin-bottom: 4px;
+    text-shadow: 0 0 8px #ffff00;
+  }
+</style>
+</head>
+<body>
+
+<div class="scanlines"></div>
+<div class="crt-glow"></div>
+
+<div id="game">
+  <div id="hud">
+    <div class="hud-panel">
+      <div class="hud-label">Combustible</div>
+      <div class="hud-value" id="fuel-text">50%</div>
+      <div class="fuel-bar">
+        <div class="fuel-fill" id="fuel-fill" style="width: 50%"></div>
+      </div>
+    </div>
+    <div class="hud-panel">
+      <div class="hud-label">Velocidad</div>
+      <div class="hud-value" id="speed-text">1x</div>
+    </div>
+    <div class="hud-panel">
+      <div class="hud-label">Puntos</div>
+      <div class="hud-value" id="score-text">0</div>
+    </div>
+  </div>
+
+  <div id="question">
+    <div class="question-text">¿Cuánto es?</div>
+    <div class="equation" id="equation">2 × 3 = ?</div>
+  </div>
+
+  <div id="windshield">
+    <div class="grass"></div>
+    <div class="road">
+      <div class="road-lines"></div>
+      <div class="road-edge-left"></div>
+      <div class="road-edge-right"></div>
+    </div>
+
+    <div id="car">
+      <div class="car-body">
+        <div class="car-window"></div>
+      </div>
+      <div class="car-wheel left"></div>
+      <div class="car-wheel right"></div>
+      <div class="car-bumper"></div>
+    </div>
+
+    <div id="numbers-container"></div>
+
+    <div id="effects-container"></div>
+  </div>
+
+  <div id="mobile-controls">
+    <div class="mobile-btn" id="btn-left">←</div>
+    <div class="mobile-btn" id="btn-right">→</div>
+  </div>
+
+  <div id="stats-panel"></div>
+</div>
+
+<div id="overlay">
+  <h1>MULTIPLICACIÓN 80s</h1>
+  <p id="overlay-subtitle">Atropella el resultado correcto</p>
+  <button id="btn-start">INICIAR JUEGO</button>
+  <div class="controls-hint">
+    Usa ← → para moverte y ↑ ↓ para cambiar la velocidad
+  </div>
+</div>
+
+<script>
+/**
+ * Juego de Multiplicación 80s
+ * Estilo retro, vista parabrisas, aprender tablas del 2 al 9
+ */
+
+const game = {
+  // Configuración
+  tables: [2, 3, 4, 5, 6, 7, 8, 9],
+  maxMultiplier: 10,
+
+  // Estado del juego
+  running: false,
+  fuel: 50,
+  score: 0,
+  speed: 0.3,
+  baseSpeed: 0.8,
+  carX: 0,
+  carTargetX: 0,
+  numbers: [],
+  failedNumbers: {},
+  spawnTimer: 0,
+  spawnInterval: 100,
+
+  // DOM elements
+  els: {},
+
+  init() {
+    this.els = {
+      overlay: document.getElementById('overlay'),
+      btnStart: document.getElementById('btn-start'),
+      equation: document.getElementById('equation'),
+      fuelText: document.getElementById('fuel-text'),
+      fuelFill: document.getElementById('fuel-fill'),
+      speedText: document.getElementById('speed-text'),
+      scoreText: document.getElementById('score-text'),
+      windshield: document.getElementById('windshield'),
+      car: document.getElementById('car'),
+      numbersContainer: document.getElementById('numbers-container'),
+      effectsContainer: document.getElementById('effects-container'),
+      statsPanel: document.getElementById('stats-panel'),
+      btnLeft: document.getElementById('btn-left'),
+      btnRight: document.getElementById('btn-right'),
+    };
+
+    this.bindEvents();
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+    this.renderStats();
+  },
+
+  bindEvents() {
+    this.els.btnStart.addEventListener('click', () => this.start());
+
+    window.addEventListener('keydown', (e) => {
+      if (!this.running) return;
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') this.carTargetX = -1;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') this.carTargetX = 1;
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') this.changeSpeed(0.2);
+      if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') this.changeSpeed(-0.2);
+    });
+    window.addEventListener('keyup', (e) => {
+      if ((e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') && this.carTargetX === -1) this.carTargetX = 0;
+      if ((e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') && this.carTargetX === 1) this.carTargetX = 0;
+    });
+
+    this.els.btnLeft.addEventListener('touchstart', (e) => { e.preventDefault(); this.carTargetX = -1; });
+    this.els.btnLeft.addEventListener('touchend', (e) => { e.preventDefault(); if (this.carTargetX === -1) this.carTargetX = 0; });
+    this.els.btnRight.addEventListener('touchstart', (e) => { e.preventDefault(); this.carTargetX = 1; });
+    this.els.btnRight.addEventListener('touchend', (e) => { e.preventDefault(); if (this.carTargetX === 1) this.carTargetX = 0; });
+    this.els.btnLeft.addEventListener('mousedown', () => this.carTargetX = -1);
+    this.els.btnLeft.addEventListener('mouseup', () => { if (this.carTargetX === -1) this.carTargetX = 0; });
+    this.els.btnRight.addEventListener('mousedown', () => this.carTargetX = 1);
+    this.els.btnRight.addEventListener('mouseup', () => { if (this.carTargetX === 1) this.carTargetX = 0; });
+  },
+
+  resize() {
+    // Responsive adjustments handled by CSS
+  },
+
+  start() {
+    this.running = true;
+    this.fuel = 50;
+    this.score = 0;
+    this.speed = 0.3;
+    this.carX = 0;
+    this.carTargetX = 0;
+    this.numbers = [];
+    this.failedNumbers = {};
+    this.spawnTimer = 0;
+    this.spawnInterval = 160;
+    this.els.numbersContainer.innerHTML = '';
+    this.els.effectsContainer.innerHTML = '';
+    this.els.overlay.classList.add('hidden');
+    this.generateQuestion();
+    this.updateHUD();
+    this.renderStats();
+    requestAnimationFrame(() => this.loop());
+  },
+
+  gameOver() {
+    this.running = false;
+    this.els.overlay.classList.remove('hidden');
+    this.els.overlay.querySelector('h1').textContent = 'GAME OVER';
+    this.els.overlay.querySelector('#overlay-subtitle').textContent = `Puntuación: ${this.score}`;
+    this.els.btnStart.textContent = 'REINICIAR';
+  },
+
+  generateQuestion() {
+    const table = this.pickWeightedTable();
+    const multiplier = Math.floor(Math.random() * (this.maxMultiplier - 1)) + 2;
+    const result = table * multiplier;
+
+    this.currentQuestion = { table, multiplier, result };
+    this.els.equation.textContent = `${table} × ${multiplier} = ?`;
+
+    this.spawnNumbers(result);
+  },
+
+  pickWeightedTable() {
+    let totalWeight = 0;
+    const weights = this.tables.map(t => {
+      let w = 1;
+      for (let m = 2; m <= this.maxMultiplier; m++) {
+        const r = t * m;
+        w += (this.failedNumbers[r] || 0) * 0.5;
+      }
+      totalWeight += w;
+      return { table: t, weight: w };
+    });
+
+    let r = Math.random() * totalWeight;
+    for (const w of weights) {
+      r -= w.weight;
+      if (r <= 0) return w.table;
+    }
+    return this.tables[0];
+  },
+
+  spawnNumbers(correctResult) {
+    const count = 4;
+    const lanes = [-1.5, -0.5, 0.5, 1.5];
+    const shuffled = [...lanes].sort(() => Math.random() - 0.5);
+    const correctIdx = Math.floor(Math.random() * count);
+
+    shuffled.forEach((laneX, i) => {
+      const isCorrect = i === correctIdx;
+      const value = isCorrect ? correctResult : this.getWrongNumber(correctResult);
+      this.spawnNumber(value, laneX, isCorrect);
+    });
+  },
+
+  getWrongNumber(correctResult) {
+    let wrong;
+    do {
+      const t = this.tables[Math.floor(Math.random() * this.tables.length)];
+      const m = Math.floor(Math.random() * 9) + 2;
+      wrong = t * m;
+    } while (wrong === correctResult);
+    return wrong;
+  },
+
+  spawnNumber(value, laneX, isCorrect) {
+    const el = document.createElement('div');
+    el.className = `number ${isCorrect ? 'correct' : 'wrong'}`;
+    el.textContent = value;
+    el.dataset.value = value;
+    el.dataset.isCorrect = isCorrect;
+
+    // Position as percentage: center 50%, offset by lane
+    const leftPct = 50 + (laneX * 14);
+    el.style.left = leftPct + '%';
+    el.style.top = '-80px';
+
+    const numObj = {
+      el,
+      value,
+      isCorrect,
+      laneX,
+      y: -80,
+      leftPct,
+      speed: 1 + Math.random() * 1.5,
+      passed: false,
+      hit: false,
+    };
+
+    this.numbers.push(numObj);
+    this.els.numbersContainer.appendChild(el);
+  },
+
+  loop() {
+    if (!this.running) return;
+
+    this.update();
+    this.draw();
+    requestAnimationFrame(() => this.loop());
+  },
+
+  update() {
+    // Smooth car movement - player has full control, no auto-center
+    const moveSpeed = 0.06;
+    if (this.carTargetX < 0) this.carX = Math.max(-1, this.carX - moveSpeed);
+    if (this.carTargetX > 0) this.carX = Math.min(1, this.carX + moveSpeed);
+
+    // Apply car position (percentage with translateX centering)
+    const carLeft = 50 + (this.carX * 28);
+    this.els.car.style.left = carLeft + '%';
+
+    const dt = this.speed;
+    const carCenterX = carLeft;
+    const carHalfWidth = 12; // half of ~24% effective width
+    const carLeftEdge = carCenterX - carHalfWidth;
+    const carRightEdge = carCenterX + carHalfWidth;
+
+    for (let i = this.numbers.length - 1; i >= 0; i--) {
+      const n = this.numbers[i];
+      if (!n) continue;
+      n.y += n.speed * dt;
+
+      // Clamp visual top between -80 and 100
+      const visualTop = Math.min(100, Math.max(-80, n.y));
+      n.el.style.top = visualTop + '%';
+
+      // Collision zone: number is at the bottom where car is (y > 85)
+      const inCollisionZone = n.y > 82 && n.y < 100 && !n.hit;
+
+      if (inCollisionZone) {
+        n.hit = true;
+
+        // Number horizontal center
+        const numCenterX = n.leftPct + 3.5; // number is ~7% wide
+
+        const hit = numCenterX >= carLeftEdge && numCenterX <= carRightEdge;
+
+        this.createEffect(n.leftPct, n.y, hit ? 'hit' : 'crash');
+
+        if (hit && n.isCorrect) {
+          // Correct hit
+          const gain = 20;
+          const points = Math.floor(10 * this.speed);
+          this.changeFuel(gain);
+          this.score += points;
+          this.showFloatText(n.leftPct, n.y, `+${gain} ⛽`, '#00ff00');
+          this.showFloatText(n.leftPct, n.y - 10, `+${points}`, '#00ffff');
+          this.clearCurrentNumbers();
+          this.generateQuestion();
+        } else if (hit && !n.isCorrect) {
+          // Wrong hit
+          const loss = 25;
+          this.changeFuel(-loss);
+          this.failedNumbers[n.value] = (this.failedNumbers[n.value] || 0) + 1;
+          this.showFloatText(n.leftPct, n.y, `-${loss} ⛽`, '#ff0000');
+          this.showFloatText(n.leftPct, n.y - 10, 'FALLO', '#ff0000');
+          this.removeNumberByObj(n);
+        } else if (!hit && n.isCorrect) {
+          // Missed the correct number
+          this.changeFuel(-10);
+          this.showFloatText(n.leftPct, n.y, '-10', '#ffff00');
+          this.removeNumberByObj(n);
+        }
+        continue;
+      }
+
+      // Number passed the car without collision
+      if (n.y > 100 && !n.passed) {
+        n.passed = true;
+        if (n.isCorrect) {
+          this.changeFuel(-5);
+          this.showFloatText(n.leftPct, n.y, '-5', '#ff0000');
+        }
+        this.removeNumber(i);
+      }
+    }
+
+    // Fuel drain over time
+    this.changeFuel(-0.03 * dt);
+
+    // Spawn timer
+    this.spawnTimer++;
+    if (this.spawnTimer >= this.spawnInterval) {
+      this.spawnTimer = 0;
+      if (this.numbers.length === 0) {
+        this.generateQuestion();
+      } else {
+        this.spawnNumbers(this.currentQuestion.result);
+      }
+      this.spawnInterval = Math.max(90, this.spawnInterval - 1);
+    }
+
+    // Velocidad controlada por el jugador (flechas arriba/abajo)
+    // No se ajusta automáticamente para que el niño elija su ritmo
+
+    this.updateHUD();
+    this.renderStats();
+
+    if (this.fuel <= 0) {
+      this.fuel = 0;
+      this.gameOver();
+    }
+  },
+
+  draw() {
+    // No separate draw needed; everything updated in update()
+  },
+
+  clearCurrentNumbers() {
+    while (this.numbers.length > 0) {
+      this.removeNumberByObj(this.numbers[0]);
+    }
+  },
+
+  removeNumberByObj(n) {
+    const idx = this.numbers.indexOf(n);
+    if (idx >= 0) this.removeNumber(idx);
+  },
+
+  removeNumber(idx) {
+    const n = this.numbers[idx];
+    if (n.el && n.el.parentNode) n.el.parentNode.removeChild(n.el);
+    this.numbers.splice(idx, 1);
+  },
+
+  changeFuel(delta) {
+    this.fuel += delta;
+    if (this.fuel > 100) this.fuel = 100;
+    if (this.fuel < 0) this.fuel = 0;
+  },
+
+  changeSpeed(delta) {
+    this.speed = Math.max(0.3, Math.min(3, this.speed + delta));
+    this.updateHUD();
+  },
+
+  updateHUD() {
+    const pct = Math.round(this.fuel);
+    this.els.fuelText.textContent = pct + '%';
+    this.els.fuelFill.style.width = pct + '%';
+
+    this.els.fuelFill.className = 'fuel-fill';
+    if (pct < 25) this.els.fuelFill.classList.add('danger');
+    else if (pct < 40) this.els.fuelFill.classList.add('warn');
+
+    this.els.speedText.textContent = this.speed.toFixed(1) + 'x';
+    this.els.scoreText.textContent = this.score;
+  },
+
+  createEffect(x, y, type) {
+    const el = document.createElement('div');
+    el.className = type === 'hit' ? 'hit-effect' : 'crash-effect';
+    el.style.left = x + '%';
+    el.style.top = y + '%';
+    this.els.effectsContainer.appendChild(el);
+    setTimeout(() => el.remove(), 500);
+  },
+
+  showFloatText(x, y, text, color) {
+    const el = document.createElement('div');
+    el.className = 'float-text';
+    el.textContent = text;
+    el.style.color = color;
+    el.style.left = x + '%';
+    el.style.top = y + '%';
+    this.els.effectsContainer.appendChild(el);
+    setTimeout(() => el.remove(), 1000);
+  },
+
+  renderStats() {
+    const entries = Object.entries(this.failedNumbers)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5);
+
+    let html = '<div style="font-weight:bold; color:#ffff00; margin-bottom:4px; text-shadow:0 0 8px #ffff00;">Números rebeldes:</div>';
+    if (entries.length === 0) {
+      html += '<div style="color:#666;">Sigue jugando...</div>';
+    } else {
+      entries.forEach(([val, count]) => {
+        html += `<div>${val} (×${count})</div>`;
+      });
+    }
+    this.els.statsPanel.innerHTML = html;
+  }
+};
+
+game.init();
+
+</script>
+
+</body>
+</html>

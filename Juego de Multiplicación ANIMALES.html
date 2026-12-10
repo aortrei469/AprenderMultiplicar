@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conejos Multiplicadores</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: linear-gradient(180deg, #87ceeb 0%, #b8e4f5 45%, #7ec850 45%, #5a9e3a 100%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px;
+    user-select: none;
+  }
+
+  /* ---------- Panel de control ---------- */
+  .panel {
+    background: rgba(255,255,255,.92);
+    border-radius: 14px;
+    padding: 12px 16px;
+    box-shadow: 0 3px 10px rgba(0,0,0,.15);
+    max-width: 660px;
+    width: 100%;
+    margin-bottom: 10px;
+  }
+
+  .tablas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+  }
+
+  .tabla-btn {
+    width: 42px;
+    height: 42px;
+    border: 2px solid #4a7c59;
+    border-radius: 10px;
+    background: #fff;
+    color: #333;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all .15s;
+  }
+
+  .tabla-btn.on {
+    background: #4a7c59;
+    color: #fff;
+    transform: scale(1.05);
+  }
+
+  .acciones {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 10px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    border: none;
+    border-radius: 9px;
+    padding: 9px 16px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: filter .15s, transform .1s;
+  }
+
+  .btn:hover { filter: brightness(1.1); }
+  .btn:active { transform: scale(.96); }
+
+  .btn-start { background: #e67e22; color: #fff; }
+  .btn-reset { background: #95a5a6; color: #fff; }
+
+  /* ---------- HUD ---------- */
+  .hud {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    background: rgba(255,255,255,.85);
+    border-radius: 12px;
+    padding: 8px 18px;
+    margin-bottom: 8px;
+    font-weight: 700;
+    font-size: 17px;
+    color: #2c3e50;
+    box-shadow: 0 2px 6px rgba(0,0,0,.1);
+    max-width: 660px;
+    width: 100%;
+  }
+
+  .hud b { color: #e67e22; }
+
+  /* ---------- Cielo / pregunta ---------- */
+  .cielo {
+    text-align: center;
+    margin-bottom: 4px;
+    min-height: 74px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .pregunta {
+    font-size: clamp(34px, 7vw, 54px);
+    font-weight: 800;
+    color: #fff;
+    text-shadow: -2px -3px 6px rgba(0,0,0,.3);
+    letter-spacing: -2px;
+    animation: aparecer .3s ease-out;
+  }
+
+  @keyframes aparecer {
+    from { opacity: 0; transform: translateY(-14px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  /* ---------- Campo ---------- */
+  .campo {
+    position: relative;
+    width: min(680px, 96vw);
+    height: min(430px, calc(96vw * .63));
+    overflow: hidden;
+    padding-top: min(7vw, 64px);
+    touch-action: none;
+  }
+
+  /* conejo */
+  .conejo {
+    position: absolute;
+    width: min(9vw, 74px);
+    height: min(9vw, 74px);
+    cursor: pointer;
+    z-index: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition: transform .25s ease, opacity .2s ease;
+  }
+
+  .conejo.sacudida { animation: sacudida .45s; }
+
+  @keyframes sacudida {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+
+
+  .flotante {
+    position: absolute;
+    pointer-events: none;
+    font-weight: 800;
+    font-size: clamp(14px, 3vw, 22px);
+    z-index: 50;
+    animation: subir .5s ease-out forwards;
+  }
+
+  @keyframes subir {
+    0% { transform: translateY(0); opacity: 1; }
+    100% { transform: translateY(-30px); opacity: 0; }
+  }
+
+  .flotante.acierto { color: #2ecc71; text-shadow: 1px 1px 2px rgba(0,0,0,.4); }
+  .flotante.fallo { color: #e74c3c; text-shadow: 1px 1px 2px rgba(0,0,0,.4); }
+
+  /* ---------- Resumen ---------- */
+  .resumen {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    background: rgba(255,255,255,.94);
+    border-radius: 16px;
+    padding: 18px 22px;
+    max-width: 420px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 4px 12px rgba(0,0,0,.2);
+  }
+
+  .resumen h2 { color: #2c3e50; margin-bottom: 6px; }
+  .resumen p { margin: 3px 0; font-size: 16px; color: #444; }
+  .resumen .total { font-size: 22px; font-weight: 800; color: #e67e22; }
+
+  .oculto { display: none !important; }
+</style>
+</head>
+<body>
+
+  <!-- Panel de configuración -->
+  <section class="panel">
+    <h2 style="text-align:center;color:#2c3e50;margin-bottom:8px;">🥕 Conejos Multiplicadores</h2>
+    <p style="text-align:center;color:#555;font-size:13px;margin-bottom:10px;">Selecciona las tablas de multiplicar que participarán en la partida:</p>
+
+    <div class="tablas" id="contenedorTablas"></div>
+
+    <div class="acciones">
+      <button class="btn btn-start" id="btnTodas">Todas</button>
+      <button class="btn btn-reset" id="btnNinguna">Ninguna</button>
+      <button class="btn btn-start" id="btnIniciar" style="background:#27ae60;">Iniciar partida</button>
+    </div>
+  </section>
+
+  <!-- HUD -->
+  <div class="hud oculto" id="hud">
+    <span>Pregunta: <b id="progreso">1</b>/10</span>
+    <span>Puntuación: <b id="puntuacion">0</b></span>
+    <span>✅ <b id="aciertos">0</b></span>
+    <span>❌ <b id="errores">0</b></span>
+    <button class="btn btn-reset" id="btnCambiar">Cambiar tablas</button>
+  </div>
+
+  <!-- Cielo -->
+  <div class="cielo" id="cielo">
+    <div class="pregunta" id="pregunta">? × ? = ?</div>
+  </div>
+
+  <!-- Campo -->
+  <div class="campo" id="campo"></div>
+
+  <!-- Resumen final -->
+  <div class="resumen" id="resumen">
+    <h2 id="tituloResumen">Ronda terminada</h2>
+    <p id="textoResumen"></p>
+    <p class="total" id="totalResumen">Puntuación: 0</p>
+    <div class="acciones">
+      <button class="btn btn-start" id="btnOtraRonda">Otra ronda (mismas tablas)</button>
+      <button class="btn btn-reset" id="btnCambiarTablas">Cambiar tablas</button>
+    </div>
+  </div>
+
+<script>
+/* ==================== CONFIGURACIÓN ==================== */
+const PREGUNTAS_POR_RONDA = 10;
+const NUM_CONEJOS = 10;
+const TABLAS = [1,2,3,4,5,6,7,8,9,10];
+
+/* ==================== ESTADO ==================== */
+let tablasActivas = new Set(TABLAS);
+let rondaActiva = false;
+let preguntaIndex = 0;
+let puntuacion = 0;
+let aciertos = 0;
+let errores = 0;
+let ultimaMultiplicacion = null; // {a, b, resultado}
+let conejoCorrectoId = null;     // id del conejo con la respuesta correcta
+let conejos = [];                // array de objetos {id, madrigueraId, valor, esCorrecto, elemento}
+
+/* ==================== ELEMENTOS DEL DOM ==================== */
+const contenedorTablas = document.getElementById('contenedorTablas');
+const btnTodas = document.getElementById('btnTodas');
+const btnNinguna = document.getElementById('btnNinguna');
+const btnIniciar = document.getElementById('btnIniciar');
+const btnCambiar = document.getElementById('btnCambiar');
+const btnOtraRonda = document.getElementById('btnOtraRonda');
+const btnCambiarTablas = document.getElementById('btnCambiarTablas');
+
+const hud = document.getElementById('hud');
+const progresoEl = document.getElementById('progreso');
+const puntuacionEl = document.getElementById('puntuacion');
+const aciertosEl = document.getElementById('aciertos');
+const erroresEl = document.getElementById('errores');
+
+const cielo = document.getElementById('cielo');
+const preguntaEl = document.getElementById('pregunta');
+const campo = document.getElementById('campo');
+const resumen = document.getElementById('resumen');
+const tituloResumen = document.getElementById('tituloResumen');
+const textoResumen = document.getElementById('textoResumen');
+const totalResumen = document.getElementById('totalResumen');
+
+/* ==================== INICIALIZACIÓN ==================== */
+function crearToggles() {
+  contenedorTablas.innerHTML = '';
+  TABLAS.forEach(t => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'tabla-btn on';
+    btn.dataset.tabla = t;
+    btn.textContent = t;
+    btn.addEventListener('click', () => {
+      btn.classList.toggle('on');
+      if (btn.classList.contains('on')) tablasActivas.add(t);
+      else tablasActivas.delete(t);
+      actualizarEstadoIniciar();
+    });
+    contenedorTablas.appendChild(btn);
+  });
+  actualizarEstadoIniciar();
+}
+
+function actualizarEstadoIniciar() {
+  btnIniciar.disabled = tablasActivas.size === 0;
+  btnIniciar.style.opacity = tablasActivas.size === 0 ? '.5' : '1';
+}
+
+function seleccionarTodas() {
+  TABLAS.forEach(t => tablasActivas.add(t));
+  document.querySelectorAll('.tabla-btn').forEach(b => b.classList.add('on'));
+  actualizarEstadoIniciar();
+}
+
+function seleccionarNinguna() {
+  tablasActivas.clear();
+  document.querySelectorAll('.tabla-btn').forEach(b => b.classList.remove('on'));
+  actualizarEstadoIniciar();
+}
+
+btnTodas.addEventListener('click', seleccionarTodas);
+btnNinguna.addEventListener('click', seleccionarNinguna);
+
+/* ==================== LÓGICA DEL JUEGO ==================== */
+
+/* Genera una multiplicación aleatoria usando tablas activas, evitando repetir la misma consecutivamente */
+function generarMultiplicacion() {
+  const tablasArray = Array.from(tablasActivas);
+  let a, b, resultado;
+  let intentos = 0;
+
+  do {
+    a = tablasArray[Math.floor(Math.random() * tablasArray.length)];
+    b = Math.floor(Math.random() * 10) + 1;
+    resultado = a * b;
+    intentos++;
+  } while (
+    intentos < 100 &&
+    ultimaMultiplicacion &&
+    ultimaMultiplicacion.a === a &&
+    ultimaMultiplicacion.b === b
+  );
+
+  ultimaMultiplicacion = { a, b, resultado };
+  return ultimaMultiplicacion;
+}
+
+/* Genera distractores plausibles: mezcla de resultados reales de tablas activas y números cercanos */
+function generarDistractores(resultadoCorrecto, cantidad) {
+  const distractores = new Set();
+  const tablasArray = Array.from(tablasActivas);
+
+  // Intentar con resultados reales de otras multiplicaciones
+  while (distractores.size < cantidad && distractores.size < 40) {
+    const t = tablasArray[Math.floor(Math.random() * tablasArray.length)];
+    const m = Math.floor(Math.random() * 10) + 1;
+    const r = t * m;
+    if (r !== resultadoCorrecto) distractores.add(r);
+  }
+
+  // Si faltan, agregar números cercanos al resultado
+  while (distractores.size < cantidad) {
+    const ajuste = [1,2,3,5,7,10][Math.floor(Math.random()*6)];
+    const signo = Math.random() < 0.5 ? -1 : 1;
+    const r = resultadoCorrecto + ajuste * signo;
+    if (r > 0 && r !== resultadoCorrecto) distractores.add(r);
+  }
+
+  return Array.from(distractores).slice(0, cantidad);
+}
+
+/* Mezcla (Fisher-Yates) */
+function mezclar(array) {
+  for (let i = array.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [array[i], array[j]] = [array[j], array[i]];
+  }
+  return array;
+}
+
+/* Posiciones más juntas: rejilla 5x2 sin márgenes */
+function obtenerPosiciones() {
+  const ancho = campo.clientWidth || 680;
+  const alto = campo.clientHeight || 430;
+  const cols = 5;
+  const rows = 2;
+  // Añade un offset para que los de la primera fila queden por debajo del cielo
+  const baseY = alto * 0.15;
+  const posiciones = [];
+  const celdaX = ancho / cols;
+  const celdaY = (alto - baseY) / rows;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      // x e y son el CENTRO de cada celda
+      posiciones.push({
+        x: c * celdaX + celdaX / 2,
+        y: baseY + r * celdaY + celdaY / 2
+      });
+    }
+  }
+  return posiciones;
+}
+
+/* Calcula la coordenada left acotada para que el conejo nunca se salga del campo */
+function calcularLeft(pos, el) {
+  const ancho = campo.clientWidth || 680;
+  const w = el.offsetWidth || 74;
+  const max = Math.max(0, ancho - w);
+  return Math.min(max, Math.max(0, pos.x - w / 2));
+}
+
+/* Crea el elemento del conejo (ahora emoji con número) */
+function crearConejoElemento(id, valor, esCorrecto) {
+  const el = document.createElement('div');
+  el.className = 'conejo';
+  el.dataset.id = id;
+  el.dataset.valor = valor;
+  el.dataset.correcto = esCorrecto ? '1' : '0';
+
+  // Emoji grande y colorido, número debajo
+  const emoji = ['🐰','🐇','🐹','🐰','🐾','🐰','🐇','🐹'][Math.floor(Math.random() * 8)];
+  el.innerHTML = `
+    <div class="emoji-y-numero" style="font-size: clamp(28px, 5vw, 44px); display:flex; flex-direction:column; align-items:center; justify-content:center; color:#2c3e50; text-shadow:1px1px2px rgba(255,255,255,.8);">
+      ${emoji}
+      <span style="margin-top:-6px;font-size:clamp(12px,2vw,18px);font-weight:bold;">${valor}</span>
+    </div>
+  `;
+
+  el.addEventListener('click', () => manejarClicConejo(el, id, valor, esCorrecto));
+  return el;
+}
+
+/* Coloca un conejo en una madriguera (posición inicial escondido abajo) */
+function colocarConejo(el, pos) {
+  el.style.left = calcularLeft(pos, el) + 'px';
+  el.style.top = pos.y + 'px';
+  el.style.transform = 'translateY(100%)';
+  el.style.opacity = '0';
+  el.style.zIndex = 'auto';
+}
+
+/* Hace que el conejo asome (sube) o se oculte (baja) */
+function asomarConejo(el) {
+  el.style.transition = 'transform .3s ease, opacity .2s ease';
+  el.style.transform = 'translateY(0)';
+  el.style.opacity = '1';
+}
+
+function esconderConejo(el) {
+  el.style.transition = 'transform .3s ease, opacity .2s ease';
+  el.style.transform = 'translateY(100%)';
+  el.style.opacity = '0';
+}
+
+/* Inicia una nueva ronda */
+function iniciarRonda() {
+  if (tablasActivas.size === 0) return;
+
+  rondaActiva = true;
+  preguntaIndex = 0;
+  puntuacion = 0;
+  aciertos = 0;
+  errores = 0;
+  ultimaMultiplicacion = null;
+  conejoCorrectoId = null;
+  conejos = [];
+
+  resumen.classList.add('oculto');
+  hud.classList.remove('oculto');
+  campo.innerHTML = '';
+
+  actualizarHUD();
+  crearCampo();
+  siguientePregunta();
+}
+
+/* Construye el campo con madrigueras y conejos para la pregunta actual */
+function crearCampo() {
+  const posiciones = obtenerPosiciones();
+  const ancho = campo.clientWidth || 680;
+  const alto = campo.clientHeight || 430;
+
+  const mult = generarMultiplicacion();
+  const { a, b, resultado } = mult;
+
+  preguntaEl.textContent = `${a} × ${b} = ?`;
+
+  // Generar valores: 1 correcto + 9 distractores
+  const distractores = generarDistractores(resultado, NUM_CONEJOS - 1);
+  const valores = [resultado, ...distractores];
+  mezclar(valores);
+
+  // Asignar madrigueras aleatoriamente a los conejos
+  const posicionesMezcladas = [...posiciones];
+  mezclar(posicionesMezcladas);
+
+  valores.forEach((valor, i) => {
+    const esCorrecto = valor === resultado;
+    const id = 'c' + i;
+    const el = crearConejoElemento(id, valor, esCorrecto);
+    const pos = posicionesMezcladas[i];
+
+    colocarConejo(el, pos);
+    campo.appendChild(el);
+
+    conejos.push({ id, valor, esCorrecto, elemento: el, pos });
+
+    if (esCorrecto) conejoCorrectoId = id;
+  });
+
+  // Animar entrada periódica (más rápida y juntos)
+  conejos.forEach((c, i) => {
+    setTimeout(() => asomarConejo(c.elemento), i * 60);
+  });
+}
+
+/* Pasa a la siguiente pregunta o termina la ronda */
+function siguientePregunta() {
+  if (preguntaIndex >= PREGUNTAS_POR_RONDA) {
+    terminarRonda();
+    return;
+  }
+
+  preguntaIndex++;
+  actualizarHUD();
+
+  // Limpiar campo
+  campo.innerHTML = '';
+  conejos = [];
+  conejoCorrectoId = null;
+
+  crearCampo();
+}
+
+/* Maneja el clic en un conejo */
+function manejarClicConejo(el, id, valor, esCorrecto) {
+  if (!rondaActiva) return;
+
+  // Desactivar clics mientras se resuelve
+  const conejosActivos = document.querySelectorAll('.conejo');
+  conejosActivos.forEach(c => c.style.pointerEvents = 'none');
+
+  if (esCorrecto) {
+    // ACIERTO
+    puntuacion += valor;
+    aciertos++;
+    mostrarFlotante(el, `+${valor}`, 'acierto');
+    el.classList.remove('sacudida');
+    void el.offsetWidth;
+    el.style.transform = 'scale(1.15)';
+    el.style.background = '#2ecc71';
+
+    setTimeout(() => {
+      esconderConejo(el);
+      setTimeout(() => {
+        siguientePregunta();
+      }, 500);
+    }, 400);
+  } else {
+    // FALLO
+    puntuacion -= valor;
+    errores++;
+    mostrarFlotante(el, `-${valor}`, 'fallo');
+
+    // Sacudida
+    el.classList.add('sacudida');
+
+    // Intercambiar madriguera con otro conejo aleatorio
+    setTimeout(() => {
+      intercambiarMadriguera(id);
+    }, 500);
+  }
+
+  actualizarHUD();
+}
+
+/* Intercambia la posición del conejo fallido con otro conejo aleatorio */
+function intercambiarMadriguera(idFallido) {
+  const fallido = conejos.find(c => c.id === idFallido);
+  if (!fallido) {
+    reactivarClics();
+    return;
+  }
+
+  const otros = conejos.filter(c => c.id !== idFallido);
+  if (otros.length === 0) {
+    reactivarClics();
+    return;
+  }
+
+  const objetivo = otros[Math.floor(Math.random() * otros.length)];
+
+  // Intercambiar posiciones visuales con transición
+  fallido.elemento.style.transition = 'transform .5s ease, left .5s ease, top .5s ease';
+  objetivo.elemento.style.transition = 'transform .5s ease, left .5s ease, top .5s ease';
+
+  const posF = fallido.pos;
+  const posO = objetivo.pos;
+
+  // Mover fallido a la posición del objetivo
+  fallido.elemento.style.left = (posO.x - fallido.elemento.offsetWidth / 2) + 'px';
+  fallido.elemento.style.top = posO.y + 'px';
+  fallido.elemento.style.transform = 'translateY(0)';
+  fallido.pos = posO;
+
+  // Mover objetivo a la posición del fallido
+  objetivo.elemento.style.left = (posF.x - objetivo.elemento.offsetWidth / 2) + 'px';
+  objetivo.elemento.style.top = posF.y + 'px';
+  objetivo.elemento.style.transform = 'translateY(0)';
+  objetivo.pos = posF;
+
+  // Intercambiar referencias de madriguera
+  const tmpMad = fallido.madrigueraId;
+  fallido.madrigueraId = objetivo.madrigueraId;
+  objetivo.madrigueraId = tmpMad;
+
+  setTimeout(() => {
+    fallido.elemento.classList.remove('sacudida');
+    reactivarClics();
+  }, 500);
+}
+
+function reactivarClics() {
+  document.querySelectorAll('.conejo').forEach(c => c.style.pointerEvents = 'auto');
+}
+
+/* Muestra texto flotante +N / -N */
+function mostrarFlotante(el, texto, tipo) {
+  const f = document.createElement('div');
+  f.className = 'flotante ' + tipo;
+  f.textContent = texto;
+
+  const rect = el.getBoundingClientRect();
+  const campoRect = campo.getBoundingClientRect();
+  f.style.left = (rect.left - campoRect.left + rect.width / 2) + 'px';
+  f.style.top = (rect.top - campoRect.top) + 'px';
+  campo.appendChild(f);
+
+  setTimeout(() => f.remove(), 600);
+}
+
+/* Actualiza el HUD */
+function actualizarHUD() {
+  progresoEl.textContent = preguntaIndex;
+  puntuacionEl.textContent = puntuacion;
+  aciertosEl.textContent = aciertos;
+  erroresEl.textContent = errores;
+}
+
+/* Termina la ronda y muestra resumen */
+function terminarRonda() {
+  rondaActiva = false;
+  hud.classList.add('oculto');
+  campo.innerHTML = '';
+
+  const mensaje = puntuacion >= 0
+    ? `¡Excelente! Sumaste ${puntuacion} puntos con ${aciertos} aciertos y ${errores} errores.`
+    : `Sigue practicando. Tienes ${puntuacion} puntos con ${aciertos} aciertos y ${errores} errores.`;
+
+  tituloResumen.textContent = puntuacion >= 0 ? '¡Ronda completada!' : 'Ronda terminada';
+  textoResumen.textContent = mensaje;
+  totalResumen.textContent = `Puntuación final: ${puntuacion}`;
+  resumen.classList.remove('oculto');
+}
+
+/* ==================== EVENTOS ==================== */
+btnIniciar.addEventListener('click', iniciarRonda);
+
+btnCambiar.addEventListener('click', () => {
+  hud.classList.add('oculto');
+  rondaActiva = false;
+  campo.innerHTML = '';
+  resumen.classList.add('oculto');
+});
+
+btnOtraRonda.addEventListener('click', iniciarRonda);
+
+btnCambiarTablas.addEventListener('click', () => {
+  resumen.classList.add('oculto');
+  rondaActiva = false;
+  campo.innerHTML = '';
+});
+
+// Ajustar posiciones si se redimensiona la ventana
+window.addEventListener('resize', () => {
+  if (!rondaActiva) return;
+  // Recolocar conejos según nuevas posiciones
+  const posiciones = obtenerPosiciones();
+  conejos.forEach((c, i) => {
+    if (posiciones[i]) {
+      c.pos = posiciones[i];
+      colocarConejo(c.elemento, posiciones[i]);
+    }
+  });
+});
+
+/* ==================== ARRANQUE ==================== */
+crearToggles();
+</script>
+
+</body>
+</html>
